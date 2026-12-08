@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>لوحة المحل</title>
+<link rel="manifest" href="admin.webmanifest"><meta name="theme-color" content="#14213D">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css"></head>
+<body><div class="pole"></div><header><h1>💈 لوحة المحل</h1><button class="btn s l" onclick="out()">خروج</button></header><main id="app"></main>
+<script src="common.js"></script>
+<script type="module">
+import {db,auth,collection,doc,addDoc,getDocs,query,where,orderBy,limit,writeBatch,updateDoc,signInWithEmailAndPassword,signOut,onAuthStateChanged} from './fb.js';
+let tab='ap',bk=[],sl=[],cu=[],cw=[],payId=null,err='';
+const rows=r=>r.docs.map(d=>({id:d.id,...d.data()}));
+function vl(){app.innerHTML=`<h2>دخول صاحب المحل</h2><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="كلمة السر"><div class="err">${err}</div><button class="btn" onclick="login()">دخول</button>`}
+async function login(){try{await signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value);err=''}catch(e){err='الإيميل أو كلمة السر غلط.';vl()}}
+function out(){signOut(auth)}
+async function load(){
+  bk=rows(await getDocs(query(collection(db,'bookings'),where('day','==',today)))).filter(b=>b.status!='cancelled').sort((a,b)=>a.t-b.t);
+  sl=rows(await getDocs(query(collection(db,'sales'),where('day','==',today))));
+}
+async function start(){try{await load();vp()}catch(e){err='في مشكلة في الاتصال أو الإيميل ده مش صاحب المحل.';vl()}}
+async function setTab(t){tab=t;payId=null;cw=[];
+  if(t=='cu'){try{const m={};rows(await getDocs(query(collection(db,'bookings'),orderBy('day','desc'),limit(300)))).filter(x=>x.status!='cancelled').forEach(x=>{const o=m[x.phone]=m[x.phone]||{name:x.name,phone:x.phone,n:0,last:x.day};o.n++});cu=Object.values(m)}catch(e){cu=[]}}
+  vp()}
+function vp(){const T=[['ap','المواعيد'],['ca','الكاشير'],['cu','العملاء'],['rp','التقرير']];
+  app.innerHTML=`<div class="seg">${T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="setTab('${t[0]}')">${t[1]}</button>`).join('')}</div><div>${{ap:pAp,ca:pCa,cu:pCu,rp:pRp}[tab]()}</div>`}
+function pAp(){
+  if(!bk.length)return'<div class="empty">مفيش مواعيد النهارده. شارك QR الحجز مع العملاء.</div>';
+  return'<h2>مواعيد النهارده</h2>'+bk.map(b=>`<div class="card split"><div><b>${tf(b.t)}</b> · ${esc(b.name)}<div class="mute">${esc(b.services)} · ${b.barber} · ${b.price} ج</div></div>
+  ${b.status=='done'?'<span class="tag">اتدفع</span>':payId==b.id?`<div class="row">${PM.map(m=>`<button class="btn s g" onclick="pay('${b.id}','${m}')">${m}</button>`).join('')}</div>`:`<div class="row"><button class="btn s g" onclick="payId='${b.id}';vp()">تحصيل</button><button class="btn s l" onclick="cancel('${b.id}')">إلغاء</button></div>`}</div>`).join('')}
+async function pay(id,m){const b=bk.find(x=>x.id==id);try{await addDoc(collection(db,'sales'),{day:today,services:b.services,barber:b.barber,price:b.price,method:m,name:b.name,phone:b.phone,bookingId:id});await updateDoc(doc(db,'bookings',id),{status:'done'});payId=null;await load()}catch(e){alert('حصلت مشكلة، جرّب تاني')}vp()}
+async function cancel(id){const x=bk.find(b=>b.id==id);try{const w=writeBatch(db);w.update(doc(db,'bookings',id),{status:'cancelled'});covers(x.t,x.d).forEach(t=>w.delete(doc(db,'slots',sid(x.day,x.bi,t))));await w.commit();await load()}catch(e){}vp()}
+function cwt(i){const k=cw.indexOf(i);k<0?cw.push(i):cw.splice(k,1)}
+function pCa(){const o=a=>a.map((x,i)=>`<option value="${i}">${x}</option>`).join('');
+  return`<h2>عملية جديدة (من غير حجز)</h2><div class="mute">اختار الخدمات:</div><div class="row" style="margin:6px 0 10px">${SV.map((x,i)=>`<button class="chip ${cw.includes(i)?'on':''}" onclick="this.classList.toggle('on');cwt(${i})">${x.n}<small>${x.p} ج</small></button>`).join('')}</div>
+  <select id="cb">${o(BR)}</select><select id="cm">${o(PM)}</select><input id="cn" placeholder="اسم العميل (اختياري)"><input id="cp" placeholder="موبايل (اختياري)" inputmode="numeric">
+  <button class="btn" onclick="walk()">سجل العملية</button><h2>آخر العمليات</h2>${sl.slice(-5).reverse().map(s=>`<div class="card split"><span>${esc(s.services)} · ${s.barber}</span><b>${s.price} ج <span class="mute">${s.method}</span></b></div>`).join('')||'<div class="empty">لسه مفيش عمليات.</div>'}`}
+async function walk(){if(!cw.length)return;try{await addDoc(collection(db,'sales'),{day:today,services:sn(cw),barber:BR[+$('cb').value],price:sp(cw),method:PM[+$('cm').value],name:$('cn').value.trim()||'',phone:$('cp').value.trim()||''});cw=[];await load()}catch(e){alert('حصلت مشكلة، جرّب تاني')}vp()}
+function pCu(){if(!cu.length)return'<div class="empty">العملاء هيظهروا هنا أول ما يحجزوا.</div>';
+  return'<h2>العملاء</h2>'+cu.map(u=>`<div class="card split"><div><b>${esc(u.name)}</b><div class="mute">${esc(u.phone)} · ${u.n} حجز · آخر حجز ${u.last}</div></div><a href="https://wa.me/20${esc(u.phone.slice(1))}?text=${encodeURIComponent('وحشتنا! تحب تحجز ميعادك الجاي؟')}" target="_blank" rel="noopener">واتساب</a></div>`).join('')}
+function pRp(){const sum=a=>a.reduce((t,x)=>t+x.price,0);
+  const by=(arr,f)=>arr.map(k=>{const q=sl.filter(x=>x[f]==k);return`<div class="card split"><span>${k}</span><b>${sum(q)} ج <span class="mute">(${q.length})</span></b></div>`}).join('');
+  const cnt={};sl.forEach(x=>x.services.split('، ').forEach(n=>cnt[n]=(cnt[n]||0)+1));const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+  return`<h2>إيراد النهارده</h2><div class="card"><div class="big">${sum(sl)} ج</div><div class="mute">${sl.length} عملية · ${bk.filter(b=>b.status=='booked').length} ميعاد لسه متحصلش</div></div>
+  <h2>كل حلاق</h2>${by(BR,'barber')}<h2>طريقة الدفع</h2>${by(PM,'method')}<h2>الأكتر طلبًا</h2><div class="card">${top?top[0]+' ('+top[1]+')':'لسه مفيش بيانات.'}</div>`}
+Object.assign(window,{login,out,setTab,vp,pay,cancel,cwt,walk,cw});
+Object.defineProperty(window,'payId',{get:()=>payId,set:v=>{payId=v}});
+onAuthStateChanged(auth,u=>u?start():vl());
+</script></body></html>

@@ -1,0 +1,11 @@
+const SV=[{n:'قص شعر',p:100,d:30},{n:'دقن',p:50,d:30},{n:'قص + دقن',p:140,d:60},{n:'صبغة',p:200,d:60},{n:'عناية بالبشرة',p:150,d:30}];
+const BR=['أحمد','محمود'],PM=['كاش','فيزا','محفظة'];
+const $=id=>document.getElementById(id);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=ymd(new Date());
+const tf=m=>{const h=Math.floor(m/60);return((h+11)%12+1)+':'+String(m%60).padStart(2,'0')+(h<12?' ص':' م')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sn=a=>a.map(i=>SV[i].n).join('، '),sp=a=>a.reduce((t,i)=>t+SV[i].p,0),sd=a=>a.reduce((t,i)=>t+SV[i].d,0);
+const sid=(day,bi,t)=>day+'_'+bi+'_'+t;
+const covers=(t,d)=>{const a=[];for(let x=t;x<t+d;x+=30)a.push(x);return a};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

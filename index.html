@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>احجز ميعادك</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#14213D">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css"></head>
+<body><div class="pole"></div><header><h1>💈 احجز ميعادك</h1></header><main id="app"></main>
+<script src="common.js"></script>
+<script type="module">
+import {db,collection,doc,getDocs,query,where,writeBatch,serverTimestamp} from './fb.js';
+let c={s:[0],b:0,dt:today,t:null,name:'',ph:''},busy=[],msg='',done=null;
+async function loadBusy(){try{const r=await getDocs(query(collection(db,'slots'),where('day','==',c.dt)));busy=r.docs.map(d=>d.data())}catch(e){busy=[]}vc()}
+function pick(k,v){c[k]=v;c.t=null;msg='';k=='b'?vc():loadBusy()}
+function tg(i){const k=c.s.indexOf(i);k<0?c.s.push(i):c.s.splice(k,1);c.t=null;msg='';vc()}
+const isBusy=(t,d)=>covers(t,d).some(x=>busy.some(b=>b.bi==c.b&&b.t==x));
+function vc(){
+  if(done){app.innerHTML=`<h2>تم الحجز ✅</h2><div class="ok">${esc(done)}</div><button class="btn" onclick="done=null;vc()">احجز ميعاد تاني</button>`;return}
+  const d0=sd(c.s)||30,n=new Date(),nm=n.getHours()*60+n.getMinutes();
+  let days='';for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()+i);const v=ymd(d);
+    days+=`<button class="chip ${c.dt==v?'on':''}" onclick="pick('dt','${v}')">${i==0?'النهارده':i==1?'بكرة':d.toLocaleDateString('ar-EG',{weekday:'long'})}<small>${d.toLocaleDateString('ar-EG',{day:'numeric',month:'short'})}</small></button>`}
+  let sl='';for(let t=720;t+d0<=1440;t+=30){const off=isBusy(t,d0)||(c.dt==today&&t<=nm);
+    sl+=`<button class="chip ${c.t===t?'on':''}" ${off?'disabled':''} onclick="c.t=${t};msg='';vc()">${tf(t)}</button>`}
+  app.innerHTML=`<h2>اختار الخدمة (تقدر تختار أكتر من واحدة)</h2><div class="row">${SV.map((x,i)=>`<button class="chip ${c.s.includes(i)?'on':''}" onclick="tg(${i})">${x.n}<small>${x.p} ج · ${x.d} دقيقة</small></button>`).join('')}</div>
+  <div class="mute" style="margin-top:8px">${c.s.length?'الإجمالي: '+sp(c.s)+' ج · '+sd(c.s)+' دقيقة':'اختار خدمة واحدة على الأقل'}</div>
+  <h2>اختار الحلاق</h2><div class="row">${BR.map((x,i)=>`<button class="chip ${c.b==i?'on':''}" onclick="pick('b',${i})">${x}</button>`).join('')}</div>
+  <h2>اليوم</h2><div class="row">${days}</div><h2>الميعاد</h2><div class="slots">${sl}</div>
+  <h2>بياناتك</h2><input placeholder="الاسم" value="${esc(c.name)}" oninput="c.name=this.value">
+  <input placeholder="رقم الموبايل (01xxxxxxxxx)" inputmode="numeric" value="${esc(c.ph)}" oninput="c.ph=this.value">
+  <div class="err">${msg}</div><button class="btn" onclick="book()">أكد الحجز</button>`;
+}
+async function book(){
+  const d0=sd(c.s);
+  if(!c.s.length)msg='اختار خدمة واحدة على الأقل.';
+  else if(c.t===null)msg='اختار ميعاد من المواعيد المتاحة.';
+  else if(!c.name.trim())msg='اكتب اسمك.';
+  else if(!/^01\d{9}$/.test(c.ph.trim()))msg='رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.';
+  else{
+    try{
+      const b=writeBatch(db);
+      b.set(doc(collection(db,'bookings')),{day:c.dt,t:c.t,d:d0,bi:c.b,barber:BR[c.b],services:sn(c.s),price:sp(c.s),name:c.name.trim(),phone:c.ph.trim(),status:'booked',createdAt:serverTimestamp()});
+      covers(c.t,d0).forEach(x=>b.set(doc(db,'slots',sid(c.dt,c.b,x)),{day:c.dt,bi:c.b,t:x}));
+      await b.commit();
+      done=`${sn(c.s)} (${sp(c.s)} ج) مع ${BR[c.b]} الساعة ${tf(c.t)} ${c.dt==today?'النهارده':'يوم '+c.dt}.`;
+      Object.assign(c,{s:[0],b:0,t:null,name:'',ph:''});msg='';
+    }catch(e){msg='الميعاد ده اتحجز لسه، أو في مشكلة في الاتصال. اختار ميعاد تاني.';c.t=null;loadBusy();return}
+  }
+  vc();
+}
+Object.assign(window,{pick,tg,book,vc,c});
+Object.defineProperty(window,'done',{get:()=>done,set:v=>{done=v}});
+Object.defineProperty(window,'msg',{get:()=>msg,set:v=>{msg=v}});
+loadBusy();
+</script></body></html>
