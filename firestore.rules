@@ -1,20 +1,37 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
     function owner() {
-      return request.auth != null && request.auth.token.email == 'OWNER-EMAIL@example.com';
+      return signed() && request.auth.token.email == 'moaazawad782004@gmail.com' && request.auth.token.email_verified == true;
     }
     match /bookings/{id} {
-      allow create: if request.resource.data.status == 'booked'
-        && request.resource.data.keys().hasOnly(['day','t','d','bi','barber','services','price','name','phone','status','createdAt'])
+      allow create: if signed()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'booked'
+        && request.resource.data.keys().hasOnly(['day','t','d','bid','barber','services','price','name','phone','status','uid','at','createdAt'])
         && request.resource.data.name is string && request.resource.data.name.size() < 60
-        && request.resource.data.phone is string && request.resource.data.phone.size() == 11;
-      allow read, update, delete: if owner();
+        && request.resource.data.phone is string && request.resource.data.phone.size() == 11
+        && request.resource.data.at is timestamp
+        && request.resource.data.price is int && request.resource.data.price >= 0 && request.resource.data.price <= 3000;
+      allow read: if owner() || (signed() && resource.data.uid == request.auth.uid);
+      allow update: if owner() || (signed() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'cancelled'
+        && request.time < resource.data.at - duration.value(1, 'h'));
+      allow delete: if owner();
     }
     match /slots/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['day','bi','t']);
-      allow update, delete: if owner();
+      allow create: if signed()
+        && request.resource.data.keys().hasOnly(['day','bid','t','uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if owner() || (signed() && resource.data.uid == request.auth.uid);
+    }
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if owner();
     }
     match /sales/{id} {
       allow read, write: if owner();
