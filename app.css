@@ -25,3 +25,5 @@ input,select{font:inherit;width:100%;padding:10px 12px;border-radius:10px;border
 .tag{font-size:12px;padding:2px 8px;border-radius:20px;border:1px solid var(--ok);color:var(--ok)}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
 a{color:var(--blue);font-weight:600}
+
+header{background:#0d1226;color:#fff}.brand{height:60px;width:auto;display:block}header .mute{color:#cfd6e8}header .btn.l{color:#cfd6e8;border-color:#3a4568}
